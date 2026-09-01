@@ -257,6 +257,33 @@ func Test_PurlProvider(t *testing.T) {
 			},
 		},
 		{
+			// Trivy-generated SBOMs (CycloneDX/SPDX) encode apk purls per the purl spec: the distro
+			// name lives in the purl namespace and the "distro" qualifier carries only the bare OS
+			// version (e.g. "distro=3.19.1", not "distro=alpine-3.19.1" as grype's own purls use).
+			// Without namespace-aware parsing, "3.19.1" is misread as the distro name and no Alpine
+			// vulnerabilities are ever matched for such SBOMs.
+			name:      "infer context from namespaced apk purl with version-only distro qualifier (trivy-style)",
+			userInput: "pkg:apk/alpine/busybox@1.36.1-r15?arch=x86_64&distro=3.19.1",
+			channels:  testFixChannels(),
+			wantContext: Context{
+				Source: &source.Description{
+					Metadata: PURLLiteralMetadata{
+						PURL: "pkg:apk/alpine/busybox@1.36.1-r15?arch=x86_64&distro=3.19.1",
+					},
+				},
+			},
+			wantPkgs: []*Package{
+				{
+					Name:     "busybox",
+					Version:  "1.36.1-r15",
+					Type:     pkg.ApkPkg,
+					PURL:     "pkg:apk/alpine/busybox@1.36.1-r15?arch=x86_64&distro=3.19.1",
+					Distro:   &distro.Distro{Type: distro.Alpine, Version: "3.19.1", Codename: "", IDLike: []string{"alpine"}},
+					Metadata: ApkMetadata{Files: []ApkFileRecord{}, Arch: "x86_64"},
+				},
+			},
+		},
+		{
 			name:      "include namespace in name when purl is type Golang",
 			userInput: "pkg:golang/k8s.io/ingress-nginx@v1.11.2",
 			channels:  testFixChannels(),
